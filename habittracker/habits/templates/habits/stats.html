@@ -1,0 +1,77 @@
+{% extends "habits/base.html" %}
+{% block content %}
+
+<div class="stats-cards">
+    <div class="stat-card">
+        <span class="stat-value">{{ total_records }}</span>
+        <span class="stat-label">отметок за 2 недели</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ week_done }}</span>
+        <span class="stat-label">отметок на этой неделе</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ done_today }}</span>
+        <span class="stat-label">привычек сегодня</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-value">{{ best_streak }}</span>
+        <span class="stat-label">лучшая серия</span>
+    </div>
+</div>
+
+{% if habits %}
+<div class="card chart-card">
+  <canvas id="chart"></canvas>
+</div>
+
+<div class="cards">
+  {% for row in heatmap %}
+  <div class="card heat-card">
+    <div class="card-title">{{ row.title }}</div>
+    <div class="heat-row">
+      {% for v in row.days %}
+        <span class="heat-cell" {% if v %}style="background: {{ row.color }}"{% endif %}
+              title="{{ row.labels }}{% if v %} — отмечено{% else %} — пропуск{% endif %}"></span>
+      {% endfor %}
+    </div>
+    <span class="achv-hint">{{ row.count }} из 14 дней</span>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="empty">Пока нет привычек — добавьте их на главной.</p>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script>
+  const ctx = document.getElementById('chart');
+  if (ctx) {
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: {{ labels|safe }},
+        datasets: [
+          {% for d in datasets %}
+          {
+            label: '{{ d.label|escapejs }}',
+            data: {{ d.data|safe }},
+            borderColor: '{{ d.color|escapejs }}',
+            backgroundColor: '{{ d.color|escapejs }}',
+            stepped: true,
+            tension: .3,
+            pointRadius: 3
+          },
+          {% endfor %}
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom' } },
+        scales: { y: { min: 0, ticks: { stepSize: 1 } } }
+      }
+    });
+  }
+</script>
+
+{% endblock %}

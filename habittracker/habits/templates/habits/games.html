@@ -1,0 +1,624 @@
+{% extends "habits/base.html" %}
+{% load static %}
+{% block content %}
+
+<h1>Игровой уголок 🐾</h1>
+<p class="date-sub">Здесь живёт котик и маленькие развлечения</p>
+
+<div class="games-grid">
+
+  <div class="game-card" data-game="neko">
+    <span class="game-icon">🐈</span>
+    <span class="game-name">Поймай котика</span>
+    <span class="game-desc">30 секунд охоты за прыгающим котом</span>
+    <span class="game-best-line">Рекорд: <b id="bestNeko">0</b></span>
+  </div>
+
+  <div class="game-card" data-game="memory">
+    <span class="game-icon">🃏</span>
+    <span class="game-name">Найди пару</span>
+    <span class="game-desc">Открывай карточки и находи котов-близнецов</span>
+    <span class="game-best-line">Лучшее время: <b id="bestMemory">—</b></span>
+  </div>
+
+  <div class="game-card" data-game="reaction">
+    <span class="game-icon">⚡</span>
+    <span class="game-name">Реакция</span>
+    <span class="game-desc">Жми, когда кот загорится — но не раньше!</span>
+    <span class="game-best-line">Лучший результат: <b id="bestReaction">—</b> мс</span>
+  </div>
+
+</div>
+
+<!-- ===================== МОДАЛКА: Поймай котика ===================== -->
+<div class="game-overlay" id="overlayNeko">
+  <div class="game-modal">
+    <div class="game-header">
+      <span>Поймай котика!</span>
+      <span class="game-timer" id="gameTimer">30</span>
+      <button type="button" class="game-close">✕</button>
+    </div>
+    <div class="game-field" id="gameField">
+      <div class="game-cat" id="gameCat">🐈</div>
+      <div class="game-over" id="gameOver">
+        <div class="game-over-title" id="gameOverTitle">Время вышло!</div>
+        <div class="game-over-sub" id="gameOverSub"></div>
+      </div>
+    </div>
+    <div class="game-footer">
+      <span>Очки: <b id="gameScore">0</b></span>
+      <span>Скорость: <b id="gameSpeed">1.0×</b></span>
+    </div>
+    <button type="button" class="btn game-start" id="gameStartBtn">Играть</button>
+  </div>
+</div>
+
+<!-- ===================== МОДАЛКА: Найди пару ===================== -->
+<div class="game-overlay" id="overlayMemory">
+  <div class="game-modal">
+    <div class="game-header">
+      <span>Найди пару!</span>
+      <span class="game-timer" id="memTimer">0:00</span>
+      <button type="button" class="game-close">✕</button>
+    </div>
+    <div class="mem-field" id="memField"></div>
+    <div class="game-footer">
+      <span>Пары: <b id="memPairs">0/8</b></span>
+      <span>Ходы: <b id="memMoves">0</b></span>
+    </div>
+    <button type="button" class="btn game-start" id="memStartBtn">Играть</button>
+  </div>
+</div>
+
+<!-- ===================== МОДАЛКА: Реакция ===================== -->
+<div class="game-overlay" id="overlayReaction">
+  <div class="game-modal">
+    <div class="game-header">
+      <span>Реакция!</span>
+      <span class="game-timer" id="reTimer">5 раундов</span>
+      <button type="button" class="game-close">✕</button>
+    </div>
+    <div class="re-field" id="reField">
+      <div class="re-cat" id="reCat">😴</div>
+      <div class="re-hint" id="reHint">Жми «Играть» и жди зелёного кота!</div>
+    </div>
+    <div class="game-footer">
+      <span>Средняя: <b id="reAvg">—</b> мс</span>
+    </div>
+    <button type="button" class="btn game-start" id="reStartBtn">Играть</button>
+  </div>
+</div>
+
+<style>
+  /* ================= ТЕМА: день/ночь ================= */
+  body {
+    --gc-card: #ffffff;
+    --gc-card-hover: #fffdf8;
+    --gc-text: #4A4A48;
+    --gc-muted: #9B948A;
+    --gc-border: #E3DED4;
+    --gc-field: #F7F4EF;
+    --gc-green: #7FA96B;
+    --gc-shadow: rgba(74, 74, 72, .12);
+  }
+  body.night {
+    --gc-card: #3A4059;
+    --gc-card-hover: #434A66;
+    --gc-text: #F0EDE6;
+    --gc-muted: #A9A4B8;
+    --gc-border: #4D5470;
+    --gc-field: #2E3448;
+    --gc-green: #A3C585;
+    --gc-shadow: rgba(0, 0, 0, .35);
+  }
+
+  /* ================= СЕТКА КАРТОЧЕК ================= */
+  .games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 22px;
+    margin-top: 26px;
+  }
+  .game-card {
+    background: var(--gc-card);
+    border: 1px solid var(--gc-border);
+    border-radius: 22px;
+    padding: 28px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: 0 6px 24px var(--gc-shadow);
+    transition: transform .25s ease, box-shadow .25s ease, background .25s ease;
+    animation: fadeUp .5s ease both;
+  }
+  .game-card:nth-child(2) { animation-delay: .1s; }
+  .game-card:nth-child(3) { animation-delay: .2s; }
+  .game-card:hover {
+    transform: translateY(-6px);
+    background: var(--gc-card-hover);
+    box-shadow: 0 14px 34px var(--gc-shadow);
+  }
+  .game-card:active { transform: translateY(-2px) scale(.98); }
+  .game-icon {
+    font-size: 54px;
+    line-height: 1;
+    filter: drop-shadow(0 4px 6px var(--gc-shadow));
+  }
+  .game-card:hover .game-icon { animation: iconBounce .5s ease; }
+  @keyframes iconBounce {
+    0%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-10px); }
+  }
+  .game-name {
+    font-weight: 700;
+    font-size: 17px;
+    color: var(--gc-text);
+  }
+  .game-desc {
+    font-size: 13px;
+    color: var(--gc-muted);
+    min-height: 34px;
+  }
+  .game-best-line {
+    font-size: 13px;
+    color: var(--gc-muted);
+  }
+  .game-best-line b { color: var(--gc-green); }
+
+  /* ================= МОДАЛКИ ================= */
+  .game-btn { display: none; } /* кнопка больше не нужна — открываем по карточке */
+
+  .game-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(30, 30, 40, .5);
+    z-index: 2000;
+    align-items: center;
+    justify-content: center;
+  }
+  .game-overlay.open { display: flex; animation: fadeUp .3s ease both; }
+
+  .game-modal {
+    background: var(--gc-card);
+    border-radius: 20px;
+    padding: 20px;
+    width: min(560px, 92vw);
+    box-shadow: 0 16px 50px rgba(0, 0, 0, .35);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .game-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--gc-text);
+  }
+  .game-timer {
+    margin-left: auto;
+    background: rgba(127, 169, 107, .18);
+    color: var(--gc-green);
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  .game-timer.low { background: rgba(232, 140, 140, .2); color: #E08A96; }
+  .game-close {
+    border: none;
+    background: transparent;
+    font-size: 16px;
+    cursor: pointer;
+    color: var(--gc-muted);
+    transition: transform .2s, color .2s;
+  }
+  .game-close:hover { color: #E08A96; transform: scale(1.15); }
+
+  .game-field, .mem-field, .re-field {
+    position: relative;
+    border: 1px solid var(--gc-border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .game-field { height: 340px; background: var(--gc-field); cursor: crosshair; }
+  .mem-field  { height: 380px; background: var(--gc-field); padding: 14px; display: grid;
+                grid-template-columns: repeat(4, 1fr); gap: 10px; align-content: center; }
+  .re-field   { height: 300px; background: var(--gc-field); cursor: pointer;
+                display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+
+  /* --- кот в «Поймай котика» --- */
+  .game-cat {
+    position: absolute;
+    font-size: 46px;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    transform: translate(-50%, -50%);
+    transition: left .18s ease-out, top .18s ease-out, transform .12s;
+    will-change: left, top;
+    z-index: 5;
+  }
+  .game-cat:active { transform: translate(-50%, -50%) scale(.75) rotate(-12deg); }
+
+  .float-score {
+    position: absolute;
+    font-weight: 700;
+    color: var(--gc-green);
+    pointer-events: none;
+    animation: floatUp .7s ease-out forwards;
+  }
+  @keyframes floatUp {
+    from { opacity: 1; transform: translateY(0); }
+    to   { opacity: 0; transform: translateY(-28px); }
+  }
+  .pop-ring {
+    position: absolute;
+    width: 14px; height: 14px;
+    border: 3px solid rgba(127, 169, 107, .5);
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    animation: ringPop .4s ease-out forwards;
+  }
+  @keyframes ringPop {
+    from { opacity: .9; transform: translate(-50%, -50%) scale(1); }
+    to   { opacity: 0; transform: translate(-50%, -50%) scale(3); }
+  }
+
+  /* --- карточки мемори --- */
+  .mem-card {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 34px;
+    border-radius: 12px;
+    background: var(--gc-card-hover);
+    border: 1px solid var(--gc-border);
+    cursor: pointer;
+    user-select: none;
+    transition: transform .2s, background .2s, opacity .2s;
+  }
+  .mem-card:hover { transform: scale(1.05); }
+  .mem-card.open { background: var(--gc-card); transform: scale(1.02); }
+  .mem-card.matched { opacity: .45; cursor: default; background: rgba(127, 169, 107, .25); }
+
+  /* --- реакция --- */
+  .re-cat { font-size: 70px; line-height: 1; transition: transform .15s; }
+  .re-field.waiting { background: rgba(232, 140, 140, .25); cursor: not-allowed; }
+  .re-field.go { background: rgba(127, 169, 107, .3); }
+  .re-field.go:active .re-cat { transform: scale(.85); }
+  .re-field.early { background: rgba(232, 140, 140, .4); }
+  .re-hint { color: var(--gc-muted); font-size: 15px; text-align: center; padding: 0 20px; }
+
+  /* --- финальный экран --- */
+  .game-over {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(247, 244, 239, .93);
+    text-align: center;
+    z-index: 10;
+  }
+  body.night .game-over { background: rgba(46, 52, 72, .93); }
+  .game-over.show { display: flex; animation: fadeUp .35s ease both; }
+  .game-over-title { font-size: 22px; font-weight: 700; color: var(--gc-text); }
+  .game-over-sub { color: var(--gc-muted); }
+
+  .game-footer {
+    display: flex;
+    gap: 18px;
+    font-size: 14px;
+    color: var(--gc-muted);
+    flex-wrap: wrap;
+  }
+  .game-start { align-self: center; padding: 10px 40px; }
+</style>
+
+<script>
+  /* ===== АВТО-ТЕМА: ночь с 19:00 до 7:00 =====
+     Если в base.html тема уже включается своим кодом — этот блок можно убрать. */
+  (function () {
+    const h = new Date().getHours();
+    if (h >= 19 || h < 7) document.body.classList.add('night');
+  })();
+
+  /* ===== ОБЩЕЕ: открытие/закрытие модалок ===== */
+  function openOverlay(id) {
+    document.getElementById(id).classList.add('open');
+  }
+  function closeOverlay(el) {
+    el.classList.remove('open');
+  }
+  document.querySelectorAll('.game-overlay').forEach(function (ov) {
+    ov.querySelector('.game-close').addEventListener('click', function () {
+      closeOverlay(ov);
+    });
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov) closeOverlay(ov);
+    });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.game-overlay.open').forEach(closeOverlay);
+  });
+
+  /* открытие карточек */
+  document.querySelectorAll('.game-card').forEach(function (card) {
+    card.addEventListener('click', function () {
+      openOverlay('overlay' + card.dataset.game.charAt(0).toUpperCase() + card.dataset.game.slice(1));
+    });
+  });
+
+  /* ===== ИГРА 1: Поймай котика ===== */
+  (function () {
+    const overlay = document.getElementById('overlayNeko');
+    if (!overlay) return;
+
+    const field = document.getElementById('gameField');
+    const cat = document.getElementById('gameCat');
+    const scoreEl = document.getElementById('gameScore');
+    const speedEl = document.getElementById('gameSpeed');
+    const timerEl = document.getElementById('gameTimer');
+    const startBtn = document.getElementById('gameStartBtn');
+    const overEl = document.getElementById('gameOver');
+    const overTitle = document.getElementById('gameOverTitle');
+    const overSub = document.getElementById('gameOverSub');
+    const bestLine = document.getElementById('bestNeko');
+
+    const ROUND_TIME = 30;
+    let playing = false, score = 0, timeLeft = ROUND_TIME;
+    let moveInterval = 900, moveTimer = null, tickTimer = null;
+
+    const best = localStorage.getItem('nekoBest') || 0;
+    bestEl_load();
+    function bestEl_load() { bestLine.innerText = best; }
+
+    function moveCat() {
+      const w = field.clientWidth, h = field.clientHeight;
+      cat.style.left = (25 + Math.random() * (w - 50)) + 'px';
+      cat.style.top = (25 + Math.random() * (h - 50)) + 'px';
+    }
+    function scheduleMove() {
+      clearInterval(moveTimer);
+      moveTimer = setInterval(moveCat, moveInterval);
+    }
+    function tick() {
+      timeLeft -= 1;
+      timerEl.innerText = timeLeft;
+      if (timeLeft <= 5) timerEl.classList.add('low');
+      if (timeLeft <= 0) endGame();
+    }
+    function verdict(n) {
+      if (n >= 40) return 'Легендарный котолов! 🏆';
+      if (n >= 25) return 'Коты за тобой не угонятся!';
+      if (n >= 15) return 'Неплохая охота!';
+      if (n >= 7) return 'Кот почти твой.';
+      return 'Кот тебя даже не заметил…';
+    }
+    function startGame() {
+      playing = true; score = 0; timeLeft = ROUND_TIME; moveInterval = 900;
+      scoreEl.innerText = 0; timerEl.innerText = timeLeft;
+      timerEl.classList.remove('low'); speedEl.innerText = '1.0×';
+      overEl.classList.remove('show');
+      startBtn.style.display = 'none';
+      moveCat(); scheduleMove();
+      tickTimer = setInterval(tick, 1000);
+    }
+    function endGame() {
+      playing = false;
+      clearInterval(moveTimer); clearInterval(tickTimer);
+      timerEl.classList.remove('low');
+      startBtn.style.display = ''; startBtn.innerText = 'Ещё раз';
+      overTitle.innerText = 'Время вышло!';
+      overSub.innerText = 'Ты поймал ' + score + ' котиков. ' + verdict(score);
+      overEl.classList.add('show');
+      const best = Number(localStorage.getItem('nekoBest') || 0);
+      if (score > best) {
+        localStorage.setItem('nekoBest', score);
+        bestLine.innerText = score;
+        overTitle.innerText = 'Время вышло! Новый рекорд! 🎉';
+      }
+    }
+    function spawnEffect(x, y, text, cls) {
+      const el = document.createElement('div');
+      el.className = cls;
+      if (cls === 'float-score') el.innerText = text;
+      el.style.left = x + 'px'; el.style.top = y + 'px';
+      field.appendChild(el);
+      setTimeout(function () { el.remove(); }, 750);
+    }
+
+    startBtn.addEventListener('click', startGame);
+    overlay.addEventListener('transitionend', function () {});
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay && playing) { playing = false; clearInterval(moveTimer); clearInterval(tickTimer); }
+    });
+    cat.addEventListener('click', function (e) {
+      if (!playing) return;
+      e.stopPropagation();
+      score += 1;
+      scoreEl.innerText = score;
+      const lvl = Math.floor(score / 5);
+      moveInterval = Math.max(320, 900 - lvl * 110);
+      speedEl.innerText = (900 / moveInterval).toFixed(1) + '×';
+      scheduleMove();
+      const rect = field.getBoundingClientRect();
+      spawnEffect(e.clientX - rect.left, e.clientY - rect.top, '+1', 'float-score');
+      moveCat();
+    });
+    field.addEventListener('click', function (e) {
+      if (!playing) return;
+      const rect = field.getBoundingClientRect();
+      spawnEffect(e.clientX - rect.left, e.clientY - rect.top, '', 'pop-ring');
+    });
+  })();
+
+  /* ===== ИГРА 2: Найди пару (мемори) ===== */
+  (function () {
+    const overlay = document.getElementById('overlayMemory');
+    if (!overlay) return;
+
+    const field = document.getElementById('memField');
+    const timerEl = document.getElementById('memTimer');
+    const pairsEl = document.getElementById('memPairs');
+    const movesEl = document.getElementById('memMoves');
+    const startBtn = document.getElementById('memStartBtn');
+    const bestLine = document.getElementById('bestMemory');
+
+    const EMOJI = ['🐈', '🐟', '🧶', '🐾', '🌙', '⭐', '🧀', '💤'];
+    let first = null, lock = false, matched = 0, moves = 0;
+    let sec = 0, tickT = null;
+
+    bestLine.innerText = localStorage.getItem('memoryBest') || '—';
+
+    function fmt(s) {
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
+    function build() {
+      field.innerHTML = '';
+      const deck = EMOJI.concat(EMOJI).sort(function () { return Math.random() - 0.5; });
+      deck.forEach(function (em) {
+        const c = document.createElement('div');
+        c.className = 'mem-card';
+        c.dataset.emoji = em;
+        c.innerText = '❓';
+        c.addEventListener('click', function () { flip(c); });
+        field.appendChild(c);
+      });
+    }
+    function flip(c) {
+      if (lock || c.classList.contains('open') || c.classList.contains('matched')) return;
+      c.classList.add('open');
+      c.innerText = c.dataset.emoji;
+      if (!first) { first = c; return; }
+      moves += 1;
+      movesEl.innerText = moves;
+      if (first.dataset.emoji === c.dataset.emoji) {
+        first.classList.add('matched');
+        c.classList.add('matched');
+        matched += 1;
+        pairsEl.innerText = matched + '/8';
+        first = null;
+        if (matched === 8) finish();
+      } else {
+        lock = true;
+        const a = first;
+        first = null;
+        setTimeout(function () {
+          a.classList.remove('open'); a.innerText = '❓';
+          c.classList.remove('open'); c.innerText = '❓';
+          lock = false;
+        }, 700);
+      }
+    }
+    function finish() {
+      clearInterval(tickT);
+      startBtn.style.display = ''; startBtn.innerText = 'Ещё раз';
+      const best = Number(localStorage.getItem('memoryBest') || 0);
+      if (!best || sec < best) {
+        localStorage.setItem('memoryBest', sec);
+        bestLine.innerText = fmt(sec);
+      }
+    }
+    startBtn.addEventListener('click', function () {
+      first = null; lock = false; matched = 0; moves = 0; sec = 0;
+      pairsEl.innerText = '0/8'; movesEl.innerText = 0;
+      timerEl.innerText = '0:00';
+      startBtn.style.display = 'none';
+      build();
+      clearInterval(tickT);
+      tickT = setInterval(function () {
+        sec += 1;
+        timerEl.innerText = fmt(sec);
+      }, 1000);
+    });
+  })();
+
+  /* ===== ИГРА 3: Реакция ===== */
+  (function () {
+    const overlay = document.getElementById('overlayReaction');
+    if (!overlay) return;
+
+    const field = document.getElementById('reField');
+    const cat = document.getElementById('reCat');
+    const hint = document.getElementById('reHint');
+    const timerEl = document.getElementById('reTimer');
+    const avgEl = document.getElementById('reAvg');
+    const startBtn = document.getElementById('reStartBtn');
+    const bestLine = document.getElementById('bestReaction');
+
+    const ROUNDS = 5;
+    let round = 0, times = [], goT = null, goTime = 0, waitingGo = false;
+
+    bestLine.innerText = localStorage.getItem('reactionBest') || '—';
+
+    function nextRound() {
+      round += 1;
+      timerEl.innerText = round + ' / ' + ROUNDS;
+      field.classList.remove('go', 'early');
+      field.classList.add('waiting');
+      cat.innerText = '😴';
+      hint.innerText = 'Жди зелёного…';
+      goT = setTimeout(function () {
+        field.classList.remove('waiting');
+        field.classList.add('go');
+        cat.innerText = '😾';
+        hint.innerText = 'ЖМИ!';
+        goTime = performance.now();
+        waitingGo = true;
+      }, 1200 + Math.random() * 2800);
+    }
+
+    field.addEventListener('click', function () {
+      if (round === 0 || (!field.classList.contains('waiting') && !field.classList.contains('go'))) return;
+
+      if (field.classList.contains('waiting')) {
+        /* фальстарт */
+        clearTimeout(goT);
+        field.classList.remove('waiting');
+        field.classList.add('early');
+        cat.innerText = '😼';
+        hint.innerText = 'Рано! Раунд сгорает.';
+        setTimeout(nextRound, 1200);
+        return;
+      }
+      if (waitingGo) {
+        waitingGo = false;
+        const ms = Math.round(performance.now() - goTime);
+        times.push(ms);
+        cat.innerText = '😺';
+        hint.innerText = ms + ' мс!';
+        if (round >= ROUNDS) {
+          const avg = Math.round(times.reduce(function (a, b) { return a + b; }, 0) / times.length);
+          avgEl.innerText = avg;
+          const best = Number(localStorage.getItem('reactionBest') || 0);
+          if (!best || avg < best) {
+            localStorage.setItem('reactionBest', avg);
+            bestLine.innerText = avg + ' мс';
+          }
+          hint.innerText = 'Средняя реакция: ' + avg + ' мс. Отлично!';
+          round = 0;
+          startBtn.style.display = ''; startBtn.innerText = 'Ещё раз';
+        } else {
+          setTimeout(nextRound, 900);
+        }
+      }
+    });
+
+    startBtn.addEventListener('click', function () {
+      round = 0; times = [];
+      avgEl.innerText = '—';
+      startBtn.style.display = 'none';
+      nextRound();
+    });
+  })();
+</script>
+
+{% endblock %}

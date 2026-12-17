@@ -1,0 +1,128 @@
+{% extends "habits/base.html" %}
+{% block content %}
+
+<div class="header-row">
+  <div>
+    <h1>{{ greeting }}, {{ user.username }} {{ greeting_emoji }}</h1>
+    <p class="date-sub">{% now "j E Y" %}</p>
+  </div>
+  <span class="badge">За неделю: {{ week_done }} отметок</span>
+</div>
+
+{% if quote %}
+<div class="quote-card" data-tip="Фраза дня меняется каждый день">
+  <span class="quote-mark">“</span>
+  <p>{{ quote }}</p>
+</div>
+{% endif %}
+
+<form method="post" action="{% url 'add_habit' %}" class="add-form">
+  {% csrf_token %}
+  <input type="text" name="title" placeholder="Новая привычка, например: читать 20 минут" required>
+  <input type="color" name="color" value="#A8C3A0" title="Цвет">
+  <button type="submit">Добавить</button>
+</form>
+
+<div class="cards">
+  {% for habit in habits %}
+  <div class="card" style="border-top: 4px solid {{ habit.color }}">
+    <span class="card-title">{{ habit.title }}</span>
+    <div class="card-actions">
+      {% if habit.is_done_today %}
+        <a class="btn done" href="{% url 'toggle' habit.id %}">✓ Сделано</a>
+      {% else %}
+        <a class="btn" href="{% url 'toggle' habit.id %}">Отметить</a>
+      {% endif %}
+      <form method="post" action="{% url 'delete_habit' habit.id %}">
+        {% csrf_token %}
+        <button type="submit" class="delete-btn" data-tip="Удалить привычку">✕</button>
+      </form>
+    </div>
+  </div>
+  {% empty %}
+  <p class="empty">Пока нет привычек — добавь первую</p>
+  {% endfor %}
+</div>
+
+<div class="home-links">
+  <a class="link" href="{% url 'stats' %}">Статистика</a>
+</div>
+
+{% for a in achievements %}
+<div class="achv-queue" data-emoji="{{ a.emoji }}" data-title="{{ a.title }}"></div>
+{% endfor %}
+
+<script>
+  // если все привычки отмечены — праздник!
+  const cards = document.querySelectorAll('.cards .card');
+  if (cards.length && document.querySelectorAll('.cards .card .btn:not(.done)').length === 0) {
+    launchConfetti();
+    setTimeout(showBanner, 500);
+  }
+
+  function launchConfetti() {
+    const colors = ['#7FA96B', '#A8C3A0', '#F2C6A7', '#C7B8E0', '#AFC8E0', '#E8B4B8'];
+    for (let i = 0; i < 80; i++) {
+      const c = document.createElement('div');
+      const wide = Math.random() > 0.5;
+      c.style.cssText =
+        'position:fixed;top:-20px;left:' + (Math.random() * 100) + 'vw;' +
+        'width:' + (8 + Math.random() * 8) + 'px;' +
+        'height:' + (wide ? 8 + Math.random() * 8 : 12 + Math.random() * 10) + 'px;' +
+        'background:' + colors[i % colors.length] + ';' +
+        'border-radius:' + (wide ? '50%' : '2px') + ';' +
+        'z-index:999;pointer-events:none;opacity:.9;';
+      document.body.appendChild(c);
+
+      const dur = 2500 + Math.random() * 2500;
+      c.animate([
+        { transform: 'translateY(0) rotate(0deg)' },
+        { transform: 'translateY(105vh) rotate(' + (360 + Math.random() * 360) + 'deg)' }
+      ], { duration: dur, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => c.remove();
+    }
+  }
+
+  function showBanner() {
+    const banner = document.createElement('div');
+    banner.textContent = ' Все привычки на сегодня сделаны! Так держать!';
+    banner.style.cssText =
+      'position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);' +
+      'background:#4A4A48;color:#F7F4EF;font-weight:600;' +
+      'padding:16px 28px;border-radius:16px;z-index:999;' +
+      'box-shadow:0 8px 30px rgba(74,74,72,.25);white-space:nowrap;';
+    document.body.appendChild(banner);
+
+    banner.animate([
+      { opacity: 0, transform: 'translate(-50%,-30%) scale(.9)' },
+      { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' },
+      { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .8 },
+      { opacity: 0, transform: 'translate(-50%,-70%) scale(1)' }
+    ], { duration: 2800, easing: 'ease-out' }).onfinish = () => banner.remove();
+  }
+
+  // показываем ачивки по одной, после конфетти и баннера
+  showAchievements();
+
+  function showAchievements() {
+    const queue = document.querySelectorAll('.achv-queue');
+    queue.forEach((el, i) => {
+      setTimeout(() => showAchvPlaque(el.dataset.emoji, el.dataset.title), 3000 + i * 3600);
+    });
+  }
+
+  function showAchvPlaque(emoji, title) {
+    const p = document.createElement('div');
+    p.className = 'achv-plaque';
+    p.textContent = emoji + ' ' + title;
+    document.body.appendChild(p);
+
+    p.animate([
+      { opacity: 0, transform: 'translate(-50%,-40px)' },
+      { opacity: 1, transform: 'translate(-50%,0)' },
+      { opacity: 1, transform: 'translate(-50%,0)', offset: .85 },
+      { opacity: 0, transform: 'translate(-50%,20px)' }
+    ], { duration: 3200, easing: 'ease-out' }).onfinish = () => p.remove();
+  }
+</script>
+
+{% endblock %}

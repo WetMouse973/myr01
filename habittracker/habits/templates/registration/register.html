@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Регистрация — Трекер привычек</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Manrope', sans-serif;
+      background: linear-gradient(160deg, #F7F4EF 0%, #EAF2E4 100%);
+      color: #4A4A48;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+    .bubbles { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+    .bubble {
+      position: absolute;
+      bottom: -80px;
+      border-radius: 50%;
+      opacity: .55;
+      animation: rise linear infinite;
+    }
+    @keyframes rise {
+      0%   { transform: translateY(0) translateX(0); }
+      50%  { transform: translateY(-55vh) translateX(20px); }
+      100% { transform: translateY(-115vh) translateX(-15px); }
+    }
+    .card {
+      position: relative;
+      z-index: 1;
+      background: rgba(255,255,255,.92);
+      backdrop-filter: blur(6px);
+      border-radius: 20px;
+      padding: 40px 36px;
+      width: 380px;
+      max-width: calc(100vw - 32px);
+      box-shadow: 0 12px 40px rgba(74,74,72,.10);
+      text-align: center;
+    }
+    .card h1 { font-size: 24px; margin-bottom: 6px; }
+    .card .sub { color: #9B948A; font-size: 14px; margin-bottom: 24px; }
+
+    /* обёртка поля с подсказкой */
+    .field { position: relative; margin-bottom: 12px; text-align: left; }
+    .field input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1px solid #E3DED4;
+      border-radius: 12px;
+      background: #F7F4EF;
+      font-family: inherit;
+      font-size: 15px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .field input:focus { border-color: #A8C3A0; }
+
+    /* всплывающая подсказка */
+    .hint {
+      position: absolute;
+      left: 12px;
+      top: calc(100% + 6px);
+      background: #4A4A48;
+      color: #F7F4EF;
+      font-size: 12.5px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity .2s, transform .2s;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .hint::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 18px;
+      width: 8px;
+      height: 8px;
+      background: #4A4A48;
+      transform: rotate(45deg);
+      border-radius: 2px;
+    }
+    .field:hover .hint { opacity: 1; transform: translateY(0); }
+
+    .card button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 6px;
+      border: none;
+      border-radius: 12px;
+      background: #7FA96B;
+      color: #fff;
+      font-weight: 600;
+      font-size: 15px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .card button:hover { background: #4F7A3C; }
+    .field-error { color: #C97B7B; font-size: 13px; margin-top: 4px; }
+    .switch { margin-top: 18px; font-size: 14px; color: #9B948A; }
+    .switch a { color: #7FA96B; font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="bubbles" id="bubbles"></div>
+
+  <div class="card">
+    <h1>Создать аккаунт</h1>
+    <p class="sub">Пара шагов — и можно отслеживать привычки</p>
+
+    <form method="post">
+      {% csrf_token %}
+
+      {% for field in form %}
+      <div class="field">
+        {% if field.name == 'username' %}
+          <input type="text" name="username" placeholder="Логин" required autofocus
+                 autocomplete="username" value="{{ field.value|default:'' }}">
+          <span class="hint">Придумай имя, например wet_mouse — латиницей, без пробелов</span>
+        {% elif field.name == 'password1' %}
+          <input type="password" name="password1" placeholder="Пароль" required
+                 autocomplete="new-password">
+          <span class="hint">Минимум 8 символов, не только цифры</span>
+        {% elif field.name == 'password2' %}
+          <input type="password" name="password2" placeholder="Повторите пароль" required
+                 autocomplete="new-password">
+          <span class="hint">Введите тот же пароль ещё раз — так мы убедимся, что нет опечатки</span>
+        {% else %}
+          {{ field }}
+        {% endif %}
+        {% for err in field.errors %}<p class="field-error">{{ err }}</p>{% endfor %}
+      </div>
+      {% endfor %}
+      {% for err in form.non_field_errors %}<p class="field-error">{{ err }}</p>{% endfor %}
+
+      <button type="submit">Создать аккаунт</button>
+    </form>
+
+    <p class="switch">Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a></p>
+  </div>
+
+  <script>
+    const box = document.getElementById('bubbles');
+    const colors = ['#A8C3A0', '#C7B8E0', '#F2C6A7', '#AFC8E0'];
+    for (let i = 0; i < 18; i++) {
+      const b = document.createElement('div');
+      const size = 20 + Math.random() * 70;
+      b.className = 'bubble';
+      b.style.width = size + 'px';
+      b.style.height = size + 'px';
+      b.style.left = Math.random() * 100 + '%';
+      b.style.background = colors[i % colors.length];
+      b.style.animationDuration = (10 + Math.random() * 14) + 's';
+      b.style.animationDelay = -(Math.random() * 20) + 's';
+      box.appendChild(b);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{% extends "habits/base.html" %}
+{% block content %}
+
+<div class="header-row">
+  <h1>Ачивки</h1>
+  <div class="badge">Получено: {{ earned_count }} из {{ achv_list|length }}</div>
+</div>
+
+<div class="cards">
+  {% for a in achv_list %}
+  <div class="card achv-card {% if a.earned %}earned{% endif %}">
+    <div class="achv-emoji">{{ a.emoji }}</div>
+    <span class="card-title">{{ a.title }}</span>
+    {% if a.earned %}
+      <span class="achv-status done-text">✓ Получена</span>
+    {% else %}
+      <span class="achv-hint">{{ a.hint }}</span>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{% endblock %}

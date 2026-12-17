@@ -1,0 +1,903 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мурчим — трекер привычек</title>
+  <link rel="icon" type="image/gif" href="{% static 'habits/oneko.gif' %}">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Manrope', sans-serif; background: #F7F4EF; color: #4A4A48; padding: 24px; }
+
+    /* ==== Меню ==== */
+    nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    /* ==== Логотип ==== */
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      background: #fff;
+      border: 1px solid #E3DED4;
+      border-radius: 50%;
+      box-shadow: 0 2px 8px rgba(74,74,72,.06);
+      transition: transform .25s;
+    }
+    .brand:hover .brand-logo { transform: rotate(-8deg) scale(1.08); }
+    .brand-name {
+      font-size: 20px;
+      font-weight: 700;
+      color: #4A4A48;
+      letter-spacing: .3px;
+    }
+
+    .nav-pill {
+      display: flex;
+      gap: 4px;
+      background: #fff;
+      border: 1px solid #E3DED4;
+      border-radius: 999px;
+      padding: 5px;
+      box-shadow: 0 2px 8px rgba(74,74,72,.06);
+    }
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      color: #7FA96B;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background .25s, color .25s, transform .25s;
+    }
+    .nav-link:hover {
+      background: #7FA96B;
+      color: #fff;
+      transform: translateY(-2px);
+    }
+    .nav-link.active {
+      background: #7FA96B;
+      color: #fff;
+    }
+    .nav-ico { font-size: 15px; transition: transform .25s; }
+    .nav-link:hover .nav-ico { transform: scale(1.15); }
+
+    .nav-user { display: flex; align-items: center; gap: 10px; }
+
+    .user-chip {
+      background: #fff;
+      border: 1px solid #E3DED4;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 14px;
+      box-shadow: 0 2px 8px rgba(74,74,72,.06);
+    }
+
+    .logout-btn {
+      border: none;
+      background: #A8C3A0;
+      color: #fff;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background .25s, transform .25s;
+    }
+    .logout-btn:hover {
+      background: #4F7A3C;
+      transform: translateY(-2px);
+    }
+
+    /* подсказки при наведении */
+    [data-tip] { position: relative; }
+    [data-tip]::after {
+      content: attr(data-tip);
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-4px);
+      background: #4A4A48;
+      color: #F7F4EF;
+      font-size: 12px;
+      font-weight: 400;
+      padding: 6px 10px;
+      border-radius: 8px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s, transform .2s;
+      z-index: 10;
+    }
+    [data-tip]:hover::after {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==== Остальная страница ==== */
+    h1 { font-size: 24px; font-weight: 700; }
+    .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .badge { background: #A8C3A0; color: #fff; padding: 6px 12px; border-radius: 12px; font-size: 13px; }
+    .add-form { display: flex; gap: 8px; margin-bottom: 24px; }
+    .add-form input[type=text] { flex: 1; padding: 10px 14px; border: 1px solid #E3DED4; border-radius: 12px; background: #fff; }
+    .add-form input[type=color] { width: 44px; border: none; background: none; cursor: pointer; }
+    .add-form button, .btn { padding: 10px 16px; border: none; border-radius: 12px; background: #7FA96B; color: #fff; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn.done { background: #4F7A3C; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 2px 8px rgba(74,74,72,.06); display: flex; flex-direction: column; gap: 12px; position: relative; }
+    .empty { color: #9B948A; }
+    .link { display: inline-block; margin-top: 20px; color: #7FA96B; font-weight: 600; text-decoration: none; }
+    canvas { max-width: 800px; margin: 24px auto; background: #fff; border-radius: 16px; padding: 16px; }
+
+    /* ==== Анимации ==== */
+    nav, .header-row, .add-form, .cards, canvas {
+      animation: fadeUp .5s ease both;
+    }
+    nav { animation-delay: 0s; }
+    .header-row { animation-delay: .08s; }
+    .add-form { animation-delay: .16s; }
+    .cards, canvas { animation-delay: .24s; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .logout-btn:active { transform: translateY(0) scale(.95); }
+
+    .card { transition: transform .25s, box-shadow .25s; }
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 20px rgba(74,74,72,.10);
+    }
+
+    .add-form button, .btn {
+      transition: background .2s, transform .2s;
+    }
+    .add-form button:active, .btn:active {
+      transform: scale(.94);
+    }
+
+    .badge { transition: transform .25s; }
+    .badge:hover { transform: scale(1.05); }
+
+    .link { transition: color .2s; }
+    .link::after {
+      content: '→';
+      display: inline-block;
+      margin-left: 4px;
+      transition: transform .2s;
+    }
+    .link:hover::after { transform: translateX(4px); }
+
+    .add-form input[type=text]:focus {
+      border-color: #A8C3A0;
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(168,195,160,.25);
+    }
+
+    /* ==== Мини-пузырьки на фоне ==== */
+    .bubbles-mini { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+    .bubbles-mini div {
+      position: absolute;
+      bottom: -60px;
+      border-radius: 50%;
+      opacity: .18;
+      animation: riseMini linear infinite;
+    }
+    @keyframes riseMini {
+      0%   { transform: translateY(0) translateX(0); }
+      100% { transform: translateY(-120vh) translateX(30px); }
+    }
+    .day-progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #E3DED4;
+      border-radius: 4px;
+      margin-bottom: 16px;
+      overflow: hidden;
+      position: relative;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #7FA96B, #A8C3A0);
+      width: 0%;
+      transition: width .5s ease-out;
+    }
+    .progress-text {
+      position: absolute;
+      top: -20px;
+      right: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: #4A4A48;
+      text-align: right;
+    }
+    /* счётчик серии дней */
+    .card-title {
+      font-weight: 600;
+      flex: 1;
+      min-height: 40px;
+    }
+    .streak {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(240, 178, 120, .15);
+      color: #B4773A;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      animation: pop .4s cubic-bezier(.2,1.6,.4,1) both;
+    }
+    @keyframes pop {
+      from { transform: scale(0); }
+      to   { transform: scale(1); }
+    }
+    /* плашка ачивки */
+    .achv-plaque {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #fff;
+      border: 2px solid #F2C6A7;
+      color: #4A4A48;
+      font-weight: 600;
+      padding: 14px 24px;
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(74,74,72,.2);
+      z-index: 1000;
+      white-space: nowrap;
+    }
+    /* страница ачивок */
+    .achv-card {
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+    .achv-emoji {
+      font-size: 40px;
+      line-height: 1;
+    }
+    .achv-status {
+      font-size: 13px;
+      font-weight: 600;
+      color: #7FA96B;
+    }
+    .achv-hint {
+      font-size: 13px;
+      color: #9A9A96;
+    }
+    .achv-card:not(.earned) {
+      opacity: .55;
+      filter: grayscale(.8);
+      border-style: dashed;
+    }
+    .achv-card.earned {
+      border-top-width: 4px;
+    }
+    .done-text {
+      background: rgba(127, 169, 107, .12);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    /* сводки и график на странице статистики */
+    .stat-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card { align-items: center; text-align: center; }
+    .stat-num { font-size: 28px; font-weight: 700; color: #4F7A3C; }
+    .stat-label { font-size: 13px; color: #9A9A96; }
+
+    .chart-card { margin-bottom: 24px; }
+
+    .heat-card { gap: 10px; }
+    .heat-row { display: flex; gap: 4px; flex-wrap: wrap; }
+    .heat-cell {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      background: #EFEAE0;
+      transition: transform .2s;
+    }
+    .heat-cell:hover { transform: scale(1.25); }
+    canvas { width: 100% !important; max-width: 1000px; margin: 0 auto; height: 320px; }
+    .stats-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background-color: #ffffff;
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      border: 1px solid #f0f0f0;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: #2c3e50;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .stat-label {
+      font-size: 13px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* дата под приветствием */
+    .date-sub {
+      font-size: 14px;
+      color: #9B948A;
+      margin-top: 4px;
+    }
+
+    /* карточка цитаты дня */
+    .quote-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      background: #fff;
+      border: 1px solid #E3DED4;
+      border-radius: 16px;
+      padding: 14px 18px;
+      margin-bottom: 24px;
+      box-shadow: 0 2px 8px rgba(74,74,72,.06);
+      max-width: 640px;
+      animation: fadeUp .5s ease both;
+      animation-delay: .12s;
+    }
+    .quote-mark {
+      font-size: 28px;
+      line-height: 1;
+      color: #A8C3A0;
+      font-weight: 700;
+    }
+
+    /* кнопка удаления привычки */
+    .card-actions {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .card-actions .btn { flex: 1; text-align: center; }
+    .delete-btn {
+      border: none;
+      background: transparent;
+      color: #C8BEB2;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 0 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background .2s, color .2s, transform .2s;
+    }
+    .delete-btn:hover {
+      background: rgba(232, 160, 168, .15);
+      color: #C46A78;
+      transform: scale(1.1);
+    }
+
+    /* кнопка привычки: единый размер независимо от текста */
+    .card .btn {
+      flex: 1;
+      min-width: 0;
+      height: 40px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 14px;
+      text-align: center;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+    }
+    /* ==== Мини-игра «Поймай котика» ==== */
+    .game-btn { background: #F2C6A7; color: #4A4A48; }
+    .game-btn:hover { background: #E8A87C; color: #4A4A48; }
+
+    .game-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(74, 74, 72, .45);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+    }
+    .game-overlay.open { display: flex; animation: fadeUp .3s ease both; }
+
+    .game-modal {
+      background: #fff;
+      border-radius: 20px;
+      padding: 20px;
+      width: min(560px, 92vw);
+      box-shadow: 0 16px 50px rgba(74,74,72,.3);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .game-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 18px;
+    }
+    .game-timer {
+      margin-left: auto;
+      background: rgba(127, 169, 107, .15);
+      color: #4F7A3C;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .game-timer.low { background: rgba(232, 140, 140, .18); color: #C46A78; }
+    .game-close {
+      border: none;
+      background: transparent;
+      font-size: 16px;
+      cursor: pointer;
+      color: #9B948A;
+      transition: transform .2s, color .2s;
+    }
+    .game-close:hover { color: #C46A78; transform: scale(1.15); }
+
+    .game-field {
+      position: relative;
+      height: 340px;
+      background: #F7F4EF;
+      border: 1px solid #E3DED4;
+      border-radius: 14px;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+    .game-cat {
+      position: absolute;
+      font-size: 46px;
+      line-height: 1;
+      cursor: pointer;
+      user-select: none;
+      transform: translate(-50%, -50%);
+      transition: left .18s ease-out, top .18s ease-out, transform .12s;
+      will-change: left, top;
+    }
+    .game-cat:active { transform: translate(-50%, -50%) scale(.75) rotate(-12deg); }
+
+    /* всплывающий "+1" */
+    .float-score {
+      position: absolute;
+      font-weight: 700;
+      color: #4F7A3C;
+      pointer-events: none;
+      animation: floatUp .7s ease-out forwards;
+    }
+    @keyframes floatUp {
+      from { opacity: 1; transform: translateY(0); }
+      to   { opacity: 0; transform: translateY(-28px); }
+    }
+
+    /* круг-«поп» в точке клика */
+    .pop-ring {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border: 3px solid rgba(127, 169, 107, .5);
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      animation: ringPop .4s ease-out forwards;
+    }
+    @keyframes ringPop {
+      from { opacity: .9; transform: translate(-50%, -50%) scale(1); }
+      to   { opacity: 0; transform: translate(-50%, -50%) scale(3); }
+    }
+
+    /* финальный экран */
+    .game-over {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: rgba(247, 244, 239, .92);
+      text-align: center;
+    }
+    .game-over.show { display: flex; animation: fadeUp .35s ease both; }
+    .game-over-title { font-size: 22px; font-weight: 700; }
+    .game-over-sub { color: #9B948A; }
+
+    .game-footer {
+      display: flex;
+      gap: 18px;
+      font-size: 14px;
+      color: #9B948A;
+      flex-wrap: wrap;
+    }
+    .game-start { align-self: center; padding: 10px 40px; }
+        /* ==== Ночной режим: читаемый текст ==== */
+    body.night .card,
+    body.night .quote-card,
+    body.night .nav-pill,
+    body.night .user-chip,
+    body.night .stat-card,
+    body.night canvas {
+      background: #3A4059;
+      border-color: #4D5470;
+      color: #E8E6F0;
+    }
+
+    body.night .card-title,
+    body.night .quote-card p,
+    body.night h1,
+    body.night .game-over-title {
+      color: #E8E6F0;
+    }
+
+    body.night .quote-mark,
+    body.night .date-sub,
+    body.night .empty,
+    body.night .stat-label,
+    body.night .game-footer {
+      color: #A9A4B8;
+    }
+
+    body.night .add-form input[type=text] {
+      background: #2E3448;
+      color: #E8E6F0;
+      border-color: #4D5470;
+    }
+    body.night .add-form input[type=text]::placeholder {
+      color: #7B8199;
+    }
+
+    /* модалка игры ночью тоже тёмная */
+    body.night .game-modal {
+      background: #3A4059;
+    }
+    body.night .game-field {
+      background: #2E3448;
+      border-color: #4D5470;
+    }
+        /* ==== Ночь: цифры и подписи статистики ==== */
+    body.night .stat-value,
+    body.night .stat-num {
+      color: #E8E6F0;
+    }
+    body.night .stat-label,
+    body.night .progress-text,
+    body.night .achv-hint {
+      color: #A9A4B8;
+    }
+    body.night .achv-status,
+    body.night .stat-card .done-text {
+      color: #A3C585;
+    }
+
+    /* логотип ночью */
+    body.night .brand-logo {
+      background: #3A4059;
+      border-color: #4D5470;
+    }
+    body.night .brand-name { color: #E8E6F0; }
+
+  </style>
+</head>
+<body>
+  <div class="bubbles-mini" id="bubblesMini"></div>
+
+  <nav>
+    <a href="{% url 'index' %}" class="brand">
+      <span class="brand-logo">
+        <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
+          <circle cx="24" cy="24" r="23" fill="#7FA96B"/>
+          <!-- уши -->
+          <polygon points="10,18 14,7 20,14" fill="#4A4A48"/>
+          <polygon points="38,18 34,7 28,14" fill="#4A4A48"/>
+          <!-- голова -->
+          <ellipse cx="24" cy="26" rx="15" ry="13" fill="#4A4A48"/>
+          <!-- глаза -->
+          <circle cx="18" cy="24" r="2.4" fill="#F2D6A7"/>
+          <circle cx="30" cy="24" r="2.4" fill="#F2D6A7"/>
+          <!-- нос -->
+          <polygon points="22.5,29 25.5,29 24,31.5" fill="#F2C6A7"/>
+          <!-- усы -->
+          <path d="M8 27 L15 28 M8 31 L15 30 M40 27 L33 28 M40 31 L33 30" stroke="#F2D6A7" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+        </svg>
+      </span>
+      <span class="brand-name">Мурчим</span>
+    </a>
+
+    <div class="nav-pill">
+      <a href="{% url 'index' %}" class="nav-link {% if request.resolver_match.url_name == 'index' %}active{% endif %}"><span class="nav-ico"></span> Главная</a>
+      <a href="{% url 'stats' %}" class="nav-link {% if request.resolver_match.url_name == 'stats' %}active{% endif %}"><span class="nav-ico"></span> Статистика</a>
+      <a href="{% url 'games' %}" class="nav-link {% if request.resolver_match.url_name == 'games' %}active{% endif %}"><span class="nav-ico"></span> Игры</a>
+      <a href="{% url 'achievements' %}" class="nav-link {% if request.resolver_match.url_name == 'achievements' %}active{% endif %}"><span class="nav-ico"></span> Ачивки</a>
+    </div>
+
+    {% if user.is_authenticated %}
+    <div class="nav-user">
+      <span class="user-chip" data-tip="Твой аккаунт">{{ user.username }}</span>
+      <form method="post" action="{% url 'logout' %}" class="logout">{% csrf_token %}
+        <button type="submit" class="logout-btn" data-tip="Завершить сеанс">Выйти</button>
+      </form>
+    </div>
+    {% endif %}
+  </nav>
+
+  {% block content %}{% endblock %}
+
+  <div class="cat" id="cat">
+    <div class="cat-ear left"></div>
+    <div class="cat-ear right"></div>
+    <div class="cat-head">
+      <div class="cat-eye left"><div class="pupil"></div></div>
+      <div class="cat-eye right"><div class="pupil"></div></div>
+      <div class="cat-nose"></div>
+      <div class="cat-mouth"></div>
+      <div class="cat-whisker left"></div>
+      <div class="cat-whisker right"></div>
+    </div>
+    <div class="cat-body"></div>
+    <div class="cat-tail"></div>
+  </div>
+
+  <script>
+    (function () {
+      // палитра по времени суток: [цвета пузырьков, цвет фона body]
+      const palettes = {
+        morning: { bubbles: ['#F2D6A7', '#F7E3C0', '#A8C3A0', '#C7B8E0'], bg: 'linear-gradient(160deg, #FDF6E7, #F7F0DF)' },
+        day:     { bubbles: ['#A8C3A0', '#C7B8E0', '#F2C6A7', '#AFC8E0'], bg: '#F7F4EF' },
+        evening: { bubbles: ['#8FA6D9', '#6E7FB8', '#B79CD8', '#5C6FA8'], bg: 'linear-gradient(160deg, #2B3350, #1F2540)' }
+      };
+
+      const h = new Date().getHours();
+      const mode = h >= 5 && h < 12 ? 'morning' : h < 18 ? 'day' : 'evening';
+      const p = palettes[mode];
+
+      document.body.style.background = p.bg;
+
+      if (mode === 'evening') {
+        document.body.style.color = '#E8E6F0';
+        document.body.classList.add('night');
+      } else {
+        document.body.style.color = '#4A4A48';
+        document.body.classList.remove('night');
+      }
+
+
+      const mini = document.getElementById('bubblesMini');
+      if (mini) {
+        for (let i = 0; i < 12; i++) {
+          const b = document.createElement('div');
+          const size = 15 + Math.random() * 45;
+          b.style.width = size + 'px';
+          b.style.height = size + 'px';
+          b.style.left = Math.random() * 100 + '%';
+          b.style.background = p.bubbles[i % p.bubbles.length];
+          b.style.opacity = mode === 'evening' ? .25 : .18;
+          b.style.animationDuration = (14 + Math.random() * 16) + 's';
+          b.style.animationDelay = -(Math.random() * 25) + 's';
+          mini.appendChild(b);
+        }
+      }
+
+    })();
+
+
+    // прогресс дня
+    const now = new Date();
+    const totalMinutes = 24 * 60;
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    const percent = (currentMinutes / totalMinutes) * 100;
+
+    const fill = document.getElementById('progressFill');
+    const text = document.getElementById('progressPercent');
+
+    if (fill && text) {
+      fill.style.width = percent + '%';
+      text.innerText = Math.round(percent);
+    }
+      // ==== Мини-игра «Поймай котика» ====
+    (function () {
+      const overlay = document.getElementById('gameOverlay');
+      if (!overlay) return;
+
+      const field  = document.getElementById('gameField');
+      const cat    = document.getElementById('gameCat');
+      const scoreEl   = document.getElementById('gameScore');
+      const bestEl    = document.getElementById('gameBest');
+      const speedEl   = document.getElementById('gameSpeed');
+      const timerEl   = document.getElementById('gameTimer');
+      const startBtn  = document.getElementById('gameStartBtn');
+      const overEl    = document.getElementById('gameOver');
+      const overTitle = document.getElementById('gameOverTitle');
+      const overSub   = document.getElementById('gameOverSub');
+
+      const ROUND_TIME = 30;
+
+      let playing = false;
+      let score = 0;
+      let timeLeft = ROUND_TIME;
+      let moveInterval = 900;
+      let moveTimer = null;
+      let tickTimer = null;
+
+      bestEl.innerText = localStorage.getItem('nekoBest') || 0;
+
+      function moveCat() {
+        const w = field.clientWidth;
+        const h = field.clientHeight;
+        cat.style.left = (25 + Math.random() * (w - 50)) + 'px';
+        cat.style.top  = (25 + Math.random() * (h - 50)) + 'px';
+      }
+
+      function scheduleMove() {
+        clearInterval(moveTimer);
+        moveTimer = setInterval(moveCat, moveInterval);
+      }
+
+      function tick() {
+        timeLeft -= 1;
+        timerEl.innerText = timeLeft;
+        if (timeLeft <= 5) timerEl.classList.add('low');
+        if (timeLeft <= 0) endGame();
+      }
+
+      function startGame() {
+        playing = true;
+        score = 0;
+        timeLeft = ROUND_TIME;
+        moveInterval = 900;
+        scoreEl.innerText = 0;
+        timerEl.innerText = timeLeft;
+        timerEl.classList.remove('low');
+        speedEl.innerText = '1.0×';
+        overEl.classList.remove('show');
+        startBtn.style.display = 'none';
+        moveCat();
+        scheduleMove();
+        tickTimer = setInterval(tick, 1000);
+      }
+
+      function verdict(n) {
+        if (n >= 40) return 'Легендарный котолов! 🏆';
+        if (n >= 25) return 'Коты за тобой не угонятся!';
+        if (n >= 15) return 'Неплохая охота!';
+        if (n >= 7)  return 'Кот почти твой.';
+        return 'Кот тебя даже не заметил…';
+      }
+
+      function endGame() {
+        playing = false;
+        clearInterval(moveTimer);
+        clearInterval(tickTimer);
+        timerEl.classList.remove('low');
+        startBtn.style.display = '';
+        startBtn.innerText = 'Ещё раз';
+        overTitle.innerText = 'Время вышло!';
+        overSub.innerText = 'Ты поймал ' + score + ' котиков. ' + verdict(score);
+        overEl.classList.add('show');
+
+        const best = Number(localStorage.getItem('nekoBest') || 0);
+        if (score > best) {
+          localStorage.setItem('nekoBest', score);
+          bestEl.innerText = score;
+          overTitle.innerText = 'Время вышло! Новый рекорд! 🎉';
+        }
+      }
+
+      function openGame() {
+        overlay.classList.add('open');
+        overEl.classList.remove('show');
+        cat.style.left = '50%';
+        cat.style.top = '50%';
+        startBtn.style.display = '';
+        startBtn.innerText = 'Играть';
+      }
+
+      function closeGame() {
+        overlay.classList.remove('open');
+        playing = false;
+        clearInterval(moveTimer);
+        clearInterval(tickTimer);
+        timerEl.classList.remove('low');
+      }
+
+      // всплывающий "+1" и круг в точке клика
+      function spawnEffect(x, y, text, cls) {
+        const el = document.createElement('div');
+        el.className = cls;
+        if (cls === 'float-score') el.innerText = text;
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        field.appendChild(el);
+        setTimeout(() => el.remove(), 750);
+      }
+
+      document.getElementById('gameOpenBtn').addEventListener('click', openGame);
+      document.getElementById('gameCloseBtn').addEventListener('click', closeGame);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeGame();
+      });
+      // закрытие по Esc
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && overlay.classList.contains('open')) closeGame();
+      });
+
+      startBtn.addEventListener('click', startGame);
+
+      // клик по коту: очко + ускорение
+      cat.addEventListener('click', (e) => {
+        if (!playing) return;
+        e.stopPropagation();
+        score += 1;
+        scoreEl.innerText = score;
+
+        // скорость растёт каждые 5 очков, минимум 320 мс
+        const lvl = Math.floor(score / 5);
+        moveInterval = Math.max(320, 900 - lvl * 110);
+        speedEl.innerText = (900 / moveInterval).toFixed(1) + '×';
+        scheduleMove();
+
+        const rect = field.getBoundingClientRect();
+        spawnEffect(e.clientX - rect.left, e.clientY - rect.top, '+1', 'float-score');
+        moveCat();
+      });
+
+      // клик мимо кота: промах, кот дразнится
+      field.addEventListener('click', (e) => {
+        if (!playing) return;
+        const rect = field.getBoundingClientRect();
+        spawnEffect(e.clientX - rect.left, e.clientY - rect.top, '', 'pop-ring');
+      });
+    })();
+
+  </script>
+<script src="{% static 'habits/oneko.js' %}" data-cat="{% static 'habits/oneko.gif' %}"></script>
+</body>
+</html>
